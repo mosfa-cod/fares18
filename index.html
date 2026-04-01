@@ -1,0 +1,118 @@
+ <!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مستر سبارك - أكاديمية مصطفى داهروج</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #0f172a; }
+        .spark-card { border-radius: 2.5rem; background: white; box-shadow: 0 25px 50px rgba(0,0,0,0.3); }
+        .pulse-mic { animation: pulse 1.5s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0.7); }
+            100% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <main class="w-full max-w-lg spark-card p-8 flex flex-col items-center">
+        <h1 class="text-4xl font-black text-emerald-600 mb-2">👨‍🏫 مستر سبارك</h1>
+        <p class="text-gray-500 font-bold mb-6 text-center">أهلاً بكم في أكاديمية مصطفى داهروج التعليمية</p>
+
+        <input type="password" id="apiKey" placeholder="ضع مفتاح API هنا" 
+               class="w-full p-4 border-2 border-emerald-100 rounded-2xl mb-6 text-center focus:border-emerald-500 outline-none transition-all">
+
+        <div id="display-area" class="hidden w-full text-center space-y-4 mb-6">
+            <div class="bg-emerald-50 p-6 rounded-3xl border-2 border-emerald-100">
+                <h2 id="word-en" class="text-5xl font-black text-emerald-900 uppercase">...</h2>
+                <p id="word-ar" class="text-2xl text-emerald-600 font-bold mt-2">...</p>
+            </div>
+            <p id="sentence" class="text-lg italic text-slate-700 bg-white p-4 rounded-2xl shadow-sm border border-gray-100">...</p>
+        </div>
+
+        <button id="micBtn" onclick="startSpark()" class="w-24 h-24 bg-emerald-500 rounded-full flex items-center justify-center text-4xl shadow-xl hover:scale-105 transition-transform active:scale-95">
+            <span id="icon">🎤</span>
+        </button>
+        <p id="status" class="mt-4 text-emerald-600 font-bold">اضغط للتحدث مع مستر سبارك</p>
+    </main>
+
+    <script>
+        async function startSpark() {
+            const key = document.getElementById('apiKey').value.trim();
+            const status = document.getElementById('status');
+            const icon = document.getElementById('icon');
+            const micBtn = document.getElementById('micBtn');
+
+            if (!key) return alert("من فضلك ضع المفتاح أولاً يا بطل!");
+
+            const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Speech) return alert("متصفحك لا يدعم التعرف على الصوت.");
+
+            const rec = new Speech();
+            rec.lang = 'ar-SA'; // سيفهم العربية والإنجليزية معاً
+
+            rec.onstart = () => {
+                status.innerText = "أنا أسمعك الآن... تكلم!";
+                micBtn.classList.add('pulse-mic', 'bg-red-500');
+                icon.innerText = "🛑";
+                window.speechSynthesis.cancel();
+            };
+
+            rec.onresult = async (event) => {
+                const transcript = event.results[0][0].transcript;
+                status.innerText = "جاري التفكير...";
+                
+                // الرابط المباشر والموديل الصحيح لعام 2026 لمعالجة خطأ 404 و 400
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+
+                const prompt = `You are Mr. Spark, a friendly English teacher. User said: "${transcript}". 
+                Analyze it and return ONLY a JSON object: 
+                {"word": "Main Word", "meaning": "Arabic translation", "sentence": "Simple English sentence"}`;
+
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: { responseMimeType: "application/json" }
+                        })
+                    });
+
+                    if (!response.ok) throw new Error();
+
+                    const data = await response.json();
+                    const result = JSON.parse(data.candidates[0].content.parts[0].text);
+
+                    // تحديث الواجهة
+                    document.getElementById('display-area').classList.remove('hidden');
+                    document.getElementById('word-en').innerText = result.word;
+                    document.getElementById('word-ar').innerText = result.meaning;
+                    document.getElementById('sentence').innerText = result.sentence;
+                    status.innerText = "أحسنت! استمع للدرس.";
+
+                    // النطق الصوتي التعليمي
+                    const talk = new SpeechSynthesisUtterance(result.word + ". " + result.sentence);
+                    talk.lang = 'en-US';
+                    talk.rate = 0.8;
+                    window.speechSynthesis.speak(talk);
+
+                } catch (err) {
+                    status.innerText = "حدث خطأ: تأكد من المفتاح أو قبول الشروط.";
+                    console.error(err);
+                }
+            };
+
+            rec.onend = () => {
+                micBtn.classList.remove('pulse-mic', 'bg-red-500');
+                icon.innerText = "🎤";
+            };
+
+            rec.start();
+        }
+    </script>
+</body>
+</html>
